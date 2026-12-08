@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ジャグラー端数調整計算</title>
+<meta name="claude:search" content="ジャグラーなどのパチスロでボーナスに当たった後、持ちメダルと獲得枚数、お店の交換率と景品の最小単位から、端数が出ない「ちょうどいい枚数」と、そこまであと何ゲーム回せばよいかを計算するツール。赤い帯と大きな数字のスマホ向け計算機で、メダル枚数の目盛りの上に今の枚数とやめどきを表示する。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=Noto+Sans+JP:wght@400;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: ホールの休憩所で片手で使う、はっきりした計算機
+   IDEA: 景品カウンターの計数レシート ― 何枚で区切れるかを目盛りで見せる
+   PICTURE: メダル枚数の定規。景品の区切り線、今の枚数、やめる枚数、余りの区間
+   COLOUR and TYPE: 白地に深紅の帯、メダルの金を差し色。数字は Dela Gothic One
+   LAYOUT: 上に結果と定規、下に入力。600px以下は縦積み */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#170b0d);--ink:light-dark(#1b1214,#f6ecec);--sub:light-dark(#6b5a5d,#bba7aa);--red:light-dark(#c8102e,#e8344f);--band:light-dark(#c8102e,#5a0f1b);--gold:light-dark(#e2a400,#ffc93c);--card:light-dark(#fff6f4,#241316);--line:light-dark(#ecd5d5,#3d2328)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Noto Sans JP",system-ui,sans-serif;overflow-x:clip}
+.num{font-family:"Dela Gothic One","Noto Sans JP",sans-serif;font-weight:400;font-variant-numeric:tabular-nums}
+header{background:var(--band);color:#fff;padding:22px max(5vw,16px) 18px}
+header h1{margin:0;font:400 clamp(24px,5vw,36px)/1.1 "Dela Gothic One",sans-serif;text-wrap:balance}
+header p{margin:6px 0 0;font-size:14px;opacity:.9}
+.wrap{max-width:1000px;margin:0 auto;padding:20px max(4vw,16px) 40px}
+.result{background:var(--card);border-radius:18px;padding:20px clamp(16px,3vw,28px);display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px 24px}
+.big{grid-column:1/-1;display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 14px}
+.big .lab{font-weight:700;color:var(--sub);font-size:15px;width:100%}
+.big .v{font-size:clamp(52px,13vw,96px);line-height:1;color:var(--red)}
+.big .u{font-size:22px;font-weight:700}
+.stat .lab{font-size:13px;color:var(--sub)}
+.stat .v{font-size:26px;line-height:1.2}
+.stat .v small{font-family:"Noto Sans JP",sans-serif;font-size:14px;font-weight:700;margin-left:2px}
+.msg{grid-column:1/-1;margin:6px 0 0;font-weight:700}
+.fig{position:relative;height:120px;margin:18px 0 4px}
+.fig>svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.legend{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:13px;color:var(--sub)}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:3px;vertical-align:-1px;margin-right:5px}
+form{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px 24px;margin-top:26px}
+fieldset{border:0;margin:0;padding:0}
+legend,label.t{display:block;font-weight:700;margin-bottom:6px}
+.hint{font-size:13px;color:var(--sub);margin:4px 0 0}
+input[type=number]{width:100%;font:700 20px/1 "Noto Sans JP",sans-serif;padding:11px 12px;border:2px solid var(--line);border-radius:12px;background:var(--bg);color:var(--ink);min-height:48px}
+input:focus-visible,button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:8px}
+.chips button{font:700 15px/1 "Noto Sans JP",sans-serif;min-height:44px;padding:0 14px;border-radius:999px;border:2px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer}
+.chips button[aria-pressed=true]{background:var(--red);border-color:var(--red);color:#fff}
+.full{grid-column:1/-1}
+details{margin-top:28px;border-top:2px solid var(--line);padding-top:14px}
+summary{font-weight:700;cursor:pointer;min-height:44px;display:flex;align-items:center}
+details p,details li{color:var(--sub);font-size:15px}
+@media(max-width:600px){form{grid-template-columns:minmax(0,1fr)}.stat .v{font-size:22px}.fig{height:110px}}
+@media(prefers-reduced-motion:no-preference){.big .v{transition:color .2s}}
+</style>
+</head>
+<body>
+<header>
+<h1>ジャグラー 端数調整計算</h1>
+<p>当たった後、端数なく交換できる枚数まであと何G回すかを出します</p>
+</header>
+<div class="wrap">
+
+<section class="result" aria-live="polite">
+  <div class="big"><span class="lab" id="bigLab">やめどきまで あと約</span><span class="v num" id="games">–</span><span class="u" id="gamesU">G</span></div>
+  <div class="stat"><div class="lab">ボーナス後の持ちメダル</div><div class="v num" id="after">–</div></div>
+  <div class="stat"><div class="lab">この枚数になったらやめる</div><div class="v num" id="target" style="color:var(--red)">–</div></div>
+  <div class="stat"><div class="lab">余り（使い切る枚数）</div><div class="v num" id="excess">–</div></div>
+  <div class="stat"><div class="lab">交換額（やめどきで交換）</div><div class="v num" id="yen">–</div></div>
+  <p class="msg" id="msg"></p>
+  <div class="full">
+    <div class="fig"><svg id="ruler" role="img" aria-label="メダル枚数の目盛り"></svg></div>
+    <div class="legend"><span><i style="background:var(--red)"></i>景品の区切り（ちょうどいい枚数）</span><span><i style="background:var(--gold)"></i>余り（回して使う分）</span><span><i style="background:var(--ink)"></i>今の枚数</span></div>
+  </div>
+</section>
+
+<form id="f" autocomplete="off">
+  <div>
+    <label class="t" for="have">当たった時に入っているメダル</label>
+    <input type="number" id="have" inputmode="numeric" min="0" step="1" value="120">
+    <p class="hint">クレジット＋下皿・ドル箱の合計（枚）</p>
+  </div>
+  <fieldset>
+    <legend>ボーナスの獲得枚数</legend>
+    <div class="chips" data-for="gain"><button type="button" data-v="240">BIG 約240</button><button type="button" data-v="84">REG 約84</button><button type="button" data-v="0">当たりなし</button></div>
+    <input type="number" id="gain" inputmode="numeric" min="0" step="1" value="240" aria-label="獲得枚数">
+    <p class="hint">払い出しからボーナス中に使った分を引いた純増。台の表示に合わせて直してください</p>
+  </fieldset>
+  <fieldset>
+    <legend>お店の交換率（100円あたりの枚数）</legend>
+    <div class="chips" data-for="rate"><button type="button" data-v="5">等価 5枚</button><button type="button" data-v="5.5">5.5枚</button><button type="button" data-v="5.6">5.6枚</button><button type="button" data-v="6">6枚</button><button type="button" data-v="7">7枚</button></div>
+    <input type="number" id="rate" inputmode="decimal" min="1" step="0.1" value="5.6" aria-label="交換率">
+    <p class="hint" id="rateHint"></p>
+  </fieldset>
+  <fieldset>
+    <legend>一番小さい景品の金額</legend>
+    <div class="chips" data-for="prize"><button type="button" data-v="100">100円</button><button type="button" data-v="200">200円</button><button type="button" data-v="500">500円</button><button type="button" data-v="1000">1000円</button></div>
+    <input type="number" id="prize" inputmode="numeric" min="1" step="1" value="1000" aria-label="景品の金額（円）">
+    <p class="hint" id="prizeHint"></p>
+  </fieldset>
+  <div class="full">
+    <label class="t" for="spin">1000円（46枚）で回る回転数</label>
+    <input type="number" id="spin" inputmode="decimal" min="10" step="1" value="35" style="max-width:220px">
+    <p class="hint">ジャグラーの通常時はだいたい33〜37G。1Gあたりの平均の減り方の計算に使います</p>
+  </div>
+</form>
+
+<details>
+<summary>計算のしかた</summary>
+<ol>
+<li>ボーナス後の持ちメダル ＝ 当たった時のメダル ＋ 獲得枚数</li>
+<li>景品1個の枚数 ＝ 景品の金額 ÷ 100 × 交換率（5.6枚交換で1000円景品なら56枚）</li>
+<li>ちょうどいい枚数 ＝ 景品1個の枚数の倍数のうち、今の枚数以下で一番大きいもの</li>
+<li>余り ÷ 1Gあたりの平均の減り（46枚 ÷ 回転数）＝ あと何G回すかの目安</li>
+</ol>
+<p>小役やボーナスの引きで実際の減り方はぶれます。G数は目安として、データカウンターやクレジットで「やめる枚数」になったところで止めるのが確実です。途中でボーナスに当たったら、その時の枚数で計算し直してください。「最短」は小役が何もそろわず毎G3枚ずつ減った場合のG数です。</p>
+</details>
+</div>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const ids=['have','gain','rate','prize','spin'];
+const KEY='juggler-hasuu-v1';
+try{const s=JSON.parse(localStorage.getItem(KEY)||'{}');ids.forEach(k=>{if(s[k]!=null&&s[k]!=='')$(k).value=s[k]})}catch(e){}
+const fmt=n=>Math.round(n).toLocaleString('ja-JP');
+const val=k=>{const v=parseFloat($(k).value);return isFinite(v)?v:NaN};
+let last=null;
+
+function syncChips(){document.querySelectorAll('.chips').forEach(c=>{const v=val(c.dataset.for);c.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(parseFloat(b.dataset.v)===v)))})}
+
+function calc(){
+  const have=Math.max(0,val('have')||0),gain=Math.max(0,val('gain')||0),rate=val('rate'),prize=val('prize'),spin=val('spin');
+  syncChips();
+  try{const s={};ids.forEach(k=>s[k]=$(k).value);localStorage.setItem(KEY,JSON.stringify(s))}catch(e){}
+  if(!(rate>0)||!(prize>0)||!(spin>0)){$('msg').textContent='交換率・景品の金額・回転数を入力してください';return}
+  const after=Math.floor(have+gain);
+  const unit=prize/100*rate;                 // 景品1個に必要な枚数（小数もありうる）
+  const n=Math.floor(after/unit+1e-9);
+  const target=Math.ceil(n*unit-1e-9);       // ちょうどいい枚数（下側）
+  const up=Math.ceil((n+1)*unit-1e-9);       // 次の区切り
+  const excess=after-target;
+  const loss=46/spin;                         // 1Gあたりの平均の減り
+  const games=excess/loss;
+  const minG=Math.ceil(excess/3);
+  $('rateHint').textContent=`1000円 ＝ ${+(rate*10).toFixed(2)}枚（1枚 約${(100/rate).toFixed(1)}円）`;
+  $('prizeHint').textContent=`景品1個 ＝ ${+unit.toFixed(2)}枚`+(Number.isInteger(+unit.toFixed(6))?'':'（端数あり：区切りは切り上げ）');
+  $('after').innerHTML=fmt(after)+'<small>枚</small>';
+  $('target').innerHTML=fmt(target)+'<small>枚</small>';
+  $('excess').innerHTML=fmt(excess)+'<small>枚</small>';
+  $('yen').innerHTML=fmt(n*prize)+'<small>円</small>';
+  if(excess===0){
+    $('bigLab').textContent='ちょうどの枚数です';$('games').textContent='0';
+    $('msg').textContent=`このまま${fmt(after)}枚で交換すれば端数なしで ${fmt(n*prize)}円 分になります。`;
+  }else{
+    $('bigLab').textContent='やめどきまで あと約';$('games').textContent=fmt(Math.max(1,games));
+    const lostYen=excess*100/rate;
+    $('msg').textContent=`${fmt(target)}枚まで減ったらやめると端数なし（最短${fmt(minG)}G）。そのまま交換すると${fmt(excess)}枚（約${fmt(lostYen)}円分）が端数になります。次の区切りの${fmt(up)}枚まではあと${fmt(up-after)}枚。`;
+  }
+  last={after,target,up,unit,n};draw();
+}
+
+const svg=$('ruler');
+function draw(){
+  if(!last)return;
+  const W=svg.clientWidth,H=svg.clientHeight;if(!W)return;
+  const {after,target,up,unit}=last;
+  const narrow=W<520;
+  const lo=Math.max(0,target-unit*(narrow?1:2)),hi=up+unit*(narrow?0.35:1);
+  const x=v=>16+(v-lo)/(hi-lo)*(W-32);
+  const y0=46,y1=78;
+  let s=`<rect x="${x(lo)}" y="${y0}" width="${x(hi)-x(lo)}" height="${y1-y0}" rx="8" fill="var(--card)" stroke="var(--line)" stroke-width="2"/>`;
+  if(after>target)s+=`<rect x="${x(target)}" y="${y0}" width="${x(after)-x(target)}" height="${y1-y0}" fill="var(--gold)"/>`;
+  for(let k=Math.ceil(lo/unit-1e-9);k*unit<=hi+1e-9;k++){
+    const v=Math.ceil(k*unit-1e-9),X=x(v);
+    s+=`<line x1="${X}" x2="${X}" y1="${y0-6}" y2="${y1+6}" stroke="var(--red)" stroke-width="3"/>`;
+    s+=`<text x="${X}" y="${y1+26}" text-anchor="middle" font-size="13" font-weight="700" fill="var(--red)">${fmt(v)}</text>`;
+  }
+  const A=x(after);
+  s+=`<path d="M${A-8} ${y0-18}h16l-8 12z" fill="var(--ink)"/><line x1="${A}" x2="${A}" y1="${y0-6}" y2="${y1}" stroke="var(--ink)" stroke-width="2"/>`;
+  const tx=Math.min(Math.max(A,40),W-40);
+  s+=`<text x="${tx}" y="${y0-24}" text-anchor="middle" font-size="14" font-weight="700" fill="var(--ink)">今 ${fmt(after)}枚</text>`;
+  svg.innerHTML=s;
+}
+const ro=new ResizeObserver(draw);ro.observe(svg);
+
+ids.forEach(k=>$(k).addEventListener('input',calc));
+document.querySelectorAll('.chips').forEach(c=>c.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;$(c.dataset.for).value=b.dataset.v;calc()}));
+$('f').addEventListener('submit',e=>e.preventDefault());
+calc();
+}
+</script>
+</body>
+</html>
