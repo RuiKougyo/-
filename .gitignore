@@ -13,3 +13,8 @@ release/
 __pycache__/
 *.pyc
 .pytest_cache/
+
+# Xcode（jp_translate_keyboard は project.yml から生成する）
+*.xcodeproj/
+xcuserdata/
+DerivedData/

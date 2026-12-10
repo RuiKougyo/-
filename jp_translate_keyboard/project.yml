@@ -1,0 +1,100 @@
+# XcodeGen の設定ファイル。Mac で `xcodegen generate` を実行すると
+# TranslateKeyboard.xcodeproj が作られます。
+name: TranslateKeyboard
+
+options:
+  bundleIdPrefix: com.example
+  deploymentTarget:
+    iOS: "16.0"
+
+settings:
+  base:
+    # ↓ 自分用に書き換える（他人と同じIDは登録できません）
+    BUNDLE_ID_ROOT: com.example.translatekeyboard
+    APP_GROUP_ID: group.com.example.translatekeyboard
+    DEVELOPMENT_TEAM: ""          # Xcode の Signing & Capabilities で選んでもOK
+    SWIFT_VERSION: "5.9"
+    TARGETED_DEVICE_FAMILY: "1,2"
+    CODE_SIGN_STYLE: Automatic
+
+targets:
+  TranslateKeyboard:
+    type: application
+    platform: iOS
+    sources:
+      - App
+      - Shared
+    info:
+      path: App/Info.plist
+      properties:
+        CFBundleDisplayName: 翻訳キーボード
+        CFBundleShortVersionString: "1.0"
+        CFBundleVersion: "1"
+        AppGroupID: $(APP_GROUP_ID)
+        UILaunchScreen: {}
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
+    entitlements:
+      path: App/TranslateKeyboard.entitlements
+      properties:
+        com.apple.security.application-groups:
+          - $(APP_GROUP_ID)
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: $(BUNDLE_ID_ROOT)
+    dependencies:
+      - target: KeyboardExtension
+
+  KeyboardExtension:
+    type: app-extension
+    platform: iOS
+    sources:
+      - KeyboardExtension
+      - Shared
+    info:
+      path: KeyboardExtension/Info.plist
+      properties:
+        CFBundleDisplayName: 翻訳キーボード
+        CFBundleShortVersionString: "1.0"
+        CFBundleVersion: "1"
+        AppGroupID: $(APP_GROUP_ID)
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.keyboard-service
+          NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).KeyboardViewController
+          NSExtensionAttributes:
+            IsASCIICapable: false
+            PrefersRightToLeft: false
+            PrimaryLanguage: ja-JP
+            # 翻訳APIとの通信に必要（ユーザーが「フルアクセスを許可」をオンにする）
+            RequestsOpenAccess: true
+    entitlements:
+      path: KeyboardExtension/KeyboardExtension.entitlements
+      properties:
+        com.apple.security.application-groups:
+          - $(APP_GROUP_ID)
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: $(BUNDLE_ID_ROOT).keyboard
+
+  TranslateKeyboardTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources:
+      - Tests
+    dependencies:
+      - target: TranslateKeyboard
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: $(BUNDLE_ID_ROOT).tests
+        GENERATE_INFOPLIST_FILE: YES
+
+schemes:
+  TranslateKeyboard:
+    build:
+      targets:
+        TranslateKeyboard: all
+    test:
+      targets:
+        - TranslateKeyboardTests
