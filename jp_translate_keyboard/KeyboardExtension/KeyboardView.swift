@@ -11,9 +11,13 @@ struct KeyboardView: View {
 
     var body: some View {
         VStack(spacing: 6) {
-            sourceBar
-            languageBar
-            resultArea
+            if model.showingSettings {
+                KeyboardSettingsPanel(model: model)
+            } else {
+                sourceBar
+                languageBar
+                resultArea
+            }
             bottomRow
         }
         .padding(.horizontal, 6)
@@ -37,6 +41,10 @@ struct KeyboardView: View {
                 Image(systemName: "doc.on.clipboard")
             }
             .accessibilityLabel("クリップボードの文を翻訳")
+            Button { model.showingSettings = true } label: {
+                Image(systemName: "gearshape")
+            }
+            .accessibilityLabel("設定")
         }
         .padding(.horizontal, 8)
         .frame(height: 30)
@@ -168,6 +176,85 @@ struct KeyboardView: View {
             .shadow(color: .black.opacity(0.2), radius: 0, y: 1)
         }
         .buttonStyle(.plain)
+    }
+}
+
+/// キーボードの中の設定画面。
+/// 無料の Apple ID で入れたときはアプリ本体の設定がキーボードに届かないことがあるので、ここでも設定できるようにする。
+private struct KeyboardSettingsPanel: View {
+    @ObservedObject var model: KeyboardModel
+
+    var body: some View {
+        VStack(spacing: 6) {
+            HStack {
+                Text("設定").font(.headline)
+                Spacer()
+                Button("完了") { model.showingSettings = false }
+                    .font(.headline)
+                    .disabled(!model.hasAPIKey)
+            }
+            ScrollView {
+                VStack(alignment: .leading, spacing: 10) {
+                    apiKeySection
+                    languageSection
+                    formalitySection
+                }
+            }
+        }
+        .padding(8)
+        .background(RoundedRectangle(cornerRadius: 8).fill(Color(.secondarySystemBackground)))
+    }
+
+    private var apiKeySection: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            HStack {
+                Text("DeepL APIキー").font(.subheadline.weight(.semibold))
+                Spacer()
+                Text(model.hasAPIKey ? "✅ 設定済み" : "⚠️ 未設定").font(.caption)
+            }
+            Button {
+                model.pasteAPIKey()
+            } label: {
+                Label("コピーしたキーを貼り付けて保存", systemImage: "doc.on.clipboard")
+                    .frame(maxWidth: .infinity)
+            }
+            .buttonStyle(.borderedProminent)
+            Text(model.message ?? "DeepLのサイトでAPIキーをコピーしてから、上のボタンを押してください。")
+                .font(.caption2)
+                .foregroundStyle(.secondary)
+        }
+    }
+
+    private var languageSection: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text("翻訳先の言語（タップで選択／解除）").font(.subheadline.weight(.semibold))
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 96), spacing: 4)], spacing: 4) {
+                ForEach(TargetLanguage.allCases) { lang in
+                    let on = model.languages.contains(lang)
+                    Button { model.toggleLanguage(lang) } label: {
+                        Text(lang.shortLabel)
+                            .font(.caption.weight(.semibold))
+                            .frame(maxWidth: .infinity, minHeight: 30)
+                            .background(RoundedRectangle(cornerRadius: 6)
+                                .fill(on ? Color.accentColor : Color(.systemBackground)))
+                            .foregroundStyle(on ? Color.white : Color.primary)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(lang.displayName)
+                    .accessibilityAddTraits(on ? .isSelected : [])
+                }
+            }
+        }
+    }
+
+    private var formalitySection: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text("丁寧さ（独・仏・西などのみ）").font(.subheadline.weight(.semibold))
+            Picker("丁寧さ", selection: Binding(get: { model.formality }, set: { model.setFormality($0) })) {
+                ForEach(Formality.allCases) { Text($0.displayName).tag($0) }
+            }
+            .pickerStyle(.segmented)
+        }
     }
 }
 

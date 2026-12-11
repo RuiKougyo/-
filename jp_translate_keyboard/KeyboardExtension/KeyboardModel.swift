@@ -29,8 +29,47 @@ final class KeyboardModel: ObservableObject {
     /// 今表示している翻訳結果の元になった文（置き換えのときに使う）
     private var translatedSource: (text: String, origin: SourceText.Origin)?
 
+    @Published var showingSettings = false
+    @Published private(set) var hasAPIKey = false
+    @Published private(set) var formality: Formality = .standard
+
     func reloadSettings() {
-        languages = AppSettings.shared.targetLanguages
+        let settings = AppSettings.shared
+        languages = settings.targetLanguages
+        hasAPIKey = !settings.apiKey.isEmpty
+        formality = settings.formality
+        // キーが無ければ最初に設定画面を出す
+        if !hasAPIKey { showingSettings = true }
+    }
+
+    // MARK: キーボード内の設定（App Group が使えない環境でも設定できるように）
+
+    /// DeepL のサイトでコピーした APIキーをクリップボードから読み込む
+    func pasteAPIKey() {
+        guard let text = UIPasteboard.general.string?.trimmingCharacters(in: .whitespacesAndNewlines),
+              !text.isEmpty, !text.contains(" "), !text.contains("\n"), text.count <= 100 else {
+            message = "APIキーをコピーしてから押してください"
+            return
+        }
+        AppSettings.shared.apiKey = text
+        reloadSettings()
+        message = "APIキーを保存しました（…\(text.suffix(6))）"
+    }
+
+    func toggleLanguage(_ language: TargetLanguage) {
+        var list = AppSettings.shared.targetLanguages
+        if let index = list.firstIndex(of: language) {
+            list.remove(at: index)
+        } else {
+            list.append(language)
+        }
+        AppSettings.shared.targetLanguages = list
+        reloadSettings()
+    }
+
+    func setFormality(_ value: Formality) {
+        AppSettings.shared.formality = value
+        reloadSettings()
     }
 
     /// 入力欄の状態が変わったら呼ぶ。翻訳元の文を読み直す。

@@ -1,7 +1,9 @@
 import Foundation
 
 /// アプリ本体とキーボード拡張で共有する設定。
-/// App Group の UserDefaults に保存するので、両方のターゲットから同じ値が見える。
+/// App Group が使えるときは共有の UserDefaults に保存し、両方から同じ値が見える。
+/// 無料の Apple ID で入れた場合など App Group が使えないときは、それぞれ別に保存される
+/// （その場合はキーボードの ⚙ から設定する）。
 final class AppSettings {
     static let shared = AppSettings()
 
@@ -12,14 +14,27 @@ final class AppSettings {
     }
 
     private let defaults: UserDefaults
+    /// アプリ本体とキーボードで設定を共有できているか
+    let isShared: Bool
 
     init(defaults: UserDefaults? = nil) {
         if let defaults {
             self.defaults = defaults
+            isShared = true
+            return
+        }
+        // Info.plist の AppGroupID は project.yml の APP_GROUP_ID から埋め込まれる
+        let groupID = Bundle.main.object(forInfoDictionaryKey: "AppGroupID") as? String ?? ""
+        // 権限（entitlement）がないと containerURL は nil になる。
+        // そのとき UserDefaults(suiteName:) は共有されない場所に書くので使わない。
+        if !groupID.isEmpty,
+           FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: groupID) != nil,
+           let shared = UserDefaults(suiteName: groupID) {
+            self.defaults = shared
+            isShared = true
         } else {
-            // Info.plist の AppGroupID は project.yml の APP_GROUP_ID から埋め込まれる
-            let groupID = Bundle.main.object(forInfoDictionaryKey: "AppGroupID") as? String ?? ""
-            self.defaults = UserDefaults(suiteName: groupID) ?? .standard
+            self.defaults = .standard
+            isShared = false
         }
     }
 

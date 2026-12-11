@@ -13,6 +13,7 @@ struct SettingsView: View {
     var body: some View {
         NavigationStack {
             Form {
+                if !settings.isShared { notSharedSection }
                 setupSection
                 apiKeySection
                 languageSection
@@ -23,6 +24,16 @@ struct SettingsView: View {
             .onChange(of: apiKey) { settings.apiKey = $0 }
             .onChange(of: selected) { settings.targetLanguages = $0 }
             .onChange(of: formality) { settings.formality = $0 }
+        }
+    }
+
+    /// 無料の Apple ID（Sideloadly など）で入れると App Group が使えず、ここの設定はキーボードに届かない
+    private var notSharedSection: some View {
+        Section {
+            Text("この入れ方では、ここでの設定がキーボードに届きません。キーボードを開き、右上の ⚙ からAPIキーと言語を設定してください。\n（このページの「動作テスト」は使えます）")
+                .font(.footnote)
+        } header: {
+            Label("キーボード側で設定してください", systemImage: "exclamationmark.triangle")
         }
     }
 
