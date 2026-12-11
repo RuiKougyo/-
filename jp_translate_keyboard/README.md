@@ -28,34 +28,79 @@ LINE・メール・Instagram など、文字を打てるところならどこで
 > iOS のキーボード拡張は、標準の日本語入力（かな漢字変換）を中に組み込めません。
 > そのため「標準キーボードで打つ → 切り替えて翻訳」という流れになっています。
 
-## 準備するもの
+## 準備するもの（Mac がない場合）
 
 | もの | 説明 |
 |---|---|
-| Mac と Xcode 15 以上 | アプリのビルドに必要（App Store から無料で入れられます） |
-| Apple ID | 自分の iPhone に入れるだけなら無料の Apple ID でOK（7日ごとに入れ直しが必要）。ずっと使う・配布するなら Apple Developer Program（年額）に加入 |
-| XcodeGen | `brew install xcodegen` で入れる |
+| Windows パソコン | iPhone にアプリを入れるのに使う（ビルドは GitHub のクラウド上の Mac が自動でやります） |
+| USB ケーブル | iPhone とパソコンをつなぐ |
+| Apple ID | 無料のものでOK。**できれば普段使いとは別のサブの Apple ID** を用意すると安心です |
 | DeepL API キー | [DeepL API Free](https://www.deepl.com/pro-api) に登録すると月50万文字まで無料 |
 | iPhone | iOS 16 以上 |
 
-## ビルド手順
+> ⚠️ 無料の Apple ID で入れたアプリは **7日で起動できなくなります**。そのたびに手順3をやり直してください（設定は消えません）。
 
-1. `project.yml` の次の2行を自分用に書き換える（世界で1つのIDにする必要があります）
+## 入れ方（Windows + Sideloadly）
+
+### 手順1：アプリのファイル（IPA）をダウンロードする
+
+1. パソコンのブラウザで GitHub のこのリポジトリを開き、上の **Actions** タブを押す
+2. 左の一覧から **「iOS 翻訳キーボード」** を選び、緑のチェック ✅ が付いた一番上の実行を開く
+3. 下の方の **Artifacts** にある **TranslateKeyboard-unsigned-ipa** を押してダウンロード
+4. ダウンロードした zip を右クリック →「すべて展開」。中の **TranslateKeyboard-unsigned.ipa** を使います
+
+> Artifacts は90日で消えます。消えていたら、`jp_translate_keyboard` フォルダの中身を何か変更して GitHub に push すると、自動でもう一度作られます。
+
+### 手順2：パソコンに必要なソフトを入れる（最初の1回だけ）
+
+1. **iTunes** と **iCloud** を Apple の公式サイトから入れる
+   （Microsoft Store 版ではなく、Apple のサイトからダウンロードする版を使うよう Sideloadly が案内しています）
+2. [Sideloadly](https://sideloadly.io/) をダウンロードして入れる
+
+### 手順3：iPhone に入れる
+
+1. iPhone を USB でパソコンにつなぐ。iPhone に「このコンピュータを信頼しますか？」と出たら **信頼**
+2. Sideloadly を開き、手順1の `.ipa` ファイルを画面にドラッグ
+3. 「Apple account」に Apple ID を入れて **Start** を押し、聞かれたらパスワードを入れる
+   （2ファクタ認証のコードが iPhone に届いたら、それも入れる）
+4. 「Done」と出たら完了
+
+### 手順4：iPhone でアプリを使えるようにする（最初の1回だけ）
+
+1. 「設定」→ 一般 → **VPNとデバイス管理** → 自分の Apple ID を押して **信頼**
+2. 「設定」→ プライバシーとセキュリティ → **デベロッパモード** をオン → 再起動 → 再起動後に「オンにする」
+3. ホーム画面に「翻訳キーボード」が出ていれば成功です
+
+## iPhone 側の設定（Mac がない場合）
+
+1. 「設定」→ 一般 → キーボード → キーボード → **新しいキーボードを追加** →「翻訳キーボード」
+2. 追加した「翻訳キーボード」をタップし、**フルアクセスを許可** をオン
+3. DeepL の APIキーを iPhone でコピーする
+   （パソコンで取得したなら、自分宛てのメールやメモ・LINE などで iPhone に送ってコピー）
+4. メモアプリなどを開いて 🌐 で「翻訳キーボード」に切り替え、右上の **⚙** を押す
+5. **「コピーしたキーを貼り付けて保存」** を押し、翻訳先の言語をタップで選んで「完了」
+
+> 無料の Apple ID で入れた場合、アプリ本体の画面で入れた設定はキーボードに届きません（アプリ本体に案内が出ます）。
+> **設定はキーボードの ⚙ から**行ってください。
+
+## Mac で自分でビルドする場合
+
+1. `brew install xcodegen` で XcodeGen を入れる
+2. `project.yml` の次の2行を自分用に書き換える（世界で1つのIDにする必要があります）
    ```yaml
    BUNDLE_ID_ROOT: com.example.translatekeyboard     # 例: com.yourname.translatekeyboard
    APP_GROUP_ID: group.com.example.translatekeyboard # 例: group.com.yourname.translatekeyboard
    ```
-2. ターミナルでこのフォルダに移動し、プロジェクトを作る
+3. ターミナルでこのフォルダに移動し、プロジェクトを作って開く
    ```sh
    cd jp_translate_keyboard
    xcodegen generate
    open TranslateKeyboard.xcodeproj
    ```
-3. Xcode で `TranslateKeyboard` と `KeyboardExtension` の両方の **Signing & Capabilities** で Team を選ぶ
-   （App Groups は自動で登録されます。エラーが出たら「App Groups」の ＋ から `APP_GROUP_ID` と同じ名前を追加）
-4. iPhone をつないで ▶ で実行
+4. `TranslateKeyboard` と `KeyboardExtension` の両方の **Signing & Capabilities** で Team を選び、iPhone をつないで ▶ で実行
+5. この場合は App Group が使えるので、アプリ本体の画面で設定すればキーボードにも反映されます
 
-## iPhone 側の設定
+## iPhone 側の設定（Mac でビルドした場合）
 
 1. 「設定」→ 一般 → キーボード → キーボード → **新しいキーボードを追加** →「翻訳キーボード」
 2. 追加した「翻訳キーボード」をタップし、**フルアクセスを許可** をオン
@@ -79,6 +124,8 @@ LINE・メール・Instagram など、文字を打てるところならどこで
 | 「APIキーが正しくありません（403）」 | キーの貼り間違い。前後の空白や改行が入っていないか確認 |
 | 「今月の上限に達しました（456）」 | 無料枠50万文字を使い切った。翌月まで待つか有料プランへ |
 | 翻訳する日本語が表示されない | カーソルが改行の直後にあると対象がありません。文末にカーソルを置くか、範囲選択してください |
+| 「翻訳キーボード」が開かなくなった | 無料の Apple ID の7日の期限切れです。Sideloadly で入れ直してください（手順3） |
+| Sideloadly でエラーになる | iTunes・iCloud が Apple のサイト版か確認。無料の Apple ID は「7日間で10個まで」アプリのIDを作れる制限があるので、何度も入れ直した場合は数日待つ |
 | パスワード欄などでキーボードが出ない | iOS の仕様で、パスワード欄や電話番号欄ではサードパーティ製キーボードは使えません |
 
 ## プライバシーについて
